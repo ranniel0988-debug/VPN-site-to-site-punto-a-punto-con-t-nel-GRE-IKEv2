@@ -1,0 +1,228 @@
+4. Scripts de Configuración
+A continuación, se presentan los scripts detallados para cada dispositivo de la topología. Estos incluyen las configuraciones base de seguridad administrativa combinadas con la lógica de enrutamiento y criptografía extraída de la configuración de los equipos.
+4.1 Router R1 (Sede LAN1)
+Este script configura la política IKEv2, aplica el perfil IPsec en modo transporte y protege la interfaz Tunnel0.
+hostname R1
+!
+enable secret Ranniel2025-0889
+service password-encryption
+no ip domain lookup
+!
+banner motd #
+====================================================
+ Practica VPN Site to Site (GRE over IPsec - IKEv2)
+ Estudiante: Ranniel Sanchez Espinal
+ Matricula : 2025-0889
+====================================================#
+!
+line con 0
+ password cisco
+ login
+ logging synchronous
+ exec-timeout 0 0
+line vty 0 4
+ password cisco
+ login
+!
+! Configuración IKEv2 (Fase 1)
+crypto ikev2 proposal PROP_IKEv2
+ encryption aes-cbc-256
+ integrity sha1
+ group 5
+!
+crypto ikev2 policy POL_IKEv2
+ proposal PROP_IKEv2
+!
+crypto ikev2 keyring KEYRING_IKEv2
+ peer R2
+  address 10.8.89.254
+  pre-shared-key VPN_Secreta123
+!
+crypto ikev2 profile PERFIL_IKEv2
+ match identity remote address 10.8.89.254 255.255.255.255
+ identity local address 10.8.89.250
+ authentication remote pre-share
+ authentication local pre-share
+ keyring local KEYRING_IKEv2
+!
+! Configuración IPsec y Perfil (Fase 2)
+crypto ipsec transform-set TS_GRE_IPSEC esp-aes 256 esp-sha-hmac
+ mode transport
+!
+crypto ipsec profile PERFIL_VPN
+ set transform-set TS_GRE_IPSEC
+ set ikev2-profile PERFIL_IKEv2
+!
+! Configuración de la Interfaz Virtual GRE (Tunnel0)
+interface Tunnel0
+ ip address 172.16.0.1 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel destination 10.8.89.254
+ tunnel protection ipsec profile PERFIL_VPN
+!
+! Configuración de Interfaces Físicas
+interface GigabitEthernet0/0
+ ip address 10.8.89.250 255.255.255.252
+ duplex auto
+ speed auto
+ media-type rj45
+ no shutdown
+!
+interface GigabitEthernet0/1
+ ip address 10.8.89.1 255.255.255.192
+ duplex auto
+ speed auto
+ media-type rj45
+ no shutdown
+!
+! Enrutamiento
+ip route 0.0.0.0 0.0.0.0 10.8.89.249
+ip route 10.8.89.64 255.255.255.192 Tunnel0
+ 4.2 Router R2 (Sede LAN2)
+Este script actúa como el extremo remoto del túnel, utilizando los parámetros IKEv2 simétricos y apuntando su ruta estática a la LAN1 mediante la interfaz Tunnel0.
+hostname R2
+!
+enable secret Ranniel2025-0889
+service password-encryption
+no ip domain lookup
+!
+banner motd #
+====================================================
+ Practica VPN Site to Site (GRE over IPsec - IKEv2)
+ Estudiante: Ranniel Sanchez Espinal
+ Matricula : 2025-0889
+====================================================#
+!
+line con 0
+ password cisco
+ login
+ logging synchronous
+ exec-timeout 0 0
+line vty 0 4
+ password cisco
+ login
+!
+! Configuración IKEv2 (Fase 1)
+crypto ikev2 proposal PROP_IKEv2
+ encryption aes-cbc-256
+ integrity sha1
+ group 5
+!
+crypto ikev2 policy POL_IKEv2
+ proposal PROP_IKEv2
+!
+crypto ikev2 keyring KEYRING_IKEv2
+ peer R1
+  address 10.8.89.250
+  pre-shared-key VPN_Secreta123
+!
+crypto ikev2 profile PERFIL_IKEv2
+ match identity remote address 10.8.89.250 255.255.255.255
+ identity local address 10.8.89.254
+ authentication remote pre-share
+ authentication local pre-share
+ keyring local KEYRING_IKEv2
+!
+! Configuración IPsec y Perfil (Fase 2)
+crypto ipsec transform-set TS_GRE_IPSEC esp-aes 256 esp-sha-hmac
+ mode transport
+!
+crypto ipsec profile PERFIL_VPN
+ set transform-set TS_GRE_IPSEC
+ set ikev2-profile PERFIL_IKEv2
+!
+! Configuración de la Interfaz Virtual GRE (Tunnel0)
+interface Tunnel0
+ ip address 172.16.0.2 255.255.255.252
+ tunnel source GigabitEthernet0/0
+ tunnel destination 10.8.89.250
+ tunnel protection ipsec profile PERFIL_VPN
+!
+! Configuración de Interfaces Físicas
+interface GigabitEthernet0/0
+ ip address 10.8.89.254 255.255.255.252
+ duplex auto
+ speed auto
+ media-type rj45
+ no shutdown
+!
+interface GigabitEthernet0/1
+ ip address 10.8.89.65 255.255.255.192
+ duplex auto
+ speed auto
+ media-type rj45
+ no shutdown
+!
+! Enrutamiento
+ip route 0.0.0.0 0.0.0.0 10.8.89.253
+ip route 10.8.89.0 255.255.255.192 Tunnel0
+ 4.3 Router ISP (Tránsito WAN)
+hostname ISP
+!
+enable secret Ranniel2025-0889
+service password-encryption
+no ip domain lookup
+!
+banner motd #
+====================================================
+ Router ISP - Red de Transito
+====================================================#
+!
+line con 0
+ password cisco
+ login
+ logging synchronous
+ exec-timeout 0 0
+line vty 0 4
+ password cisco
+ login
+!
+interface GigabitEthernet0/0
+ description Conexion a R1
+ ip address 10.8.89.249 255.255.255.252
+ duplex auto
+ speed auto
+ media-type rj45
+ no shutdown
+!
+interface GigabitEthernet0/1
+ description Conexion a R2
+ ip address 10.8.89.253 255.255.255.252
+ duplex auto
+ speed auto
+ media-type rj45
+ no shutdown
+4.4 Switches de Acceso (SW-LAN1 y SW-LAN2)
+SW-LAN1:
+hostname SW-LAN1
+!
+enable secret Ranniel2025-0889
+service password-encryption
+no ip domain lookup
+!
+interface vlan 1
+ ip address 10.8.89.2 255.255.255.192
+ no shutdown
+!
+ip default-gateway 10.8.89.1
+!
+interface range GigabitEthernet0/0 - 3
+ switchport mode access
+ switchport access vlan 1
+SW-LAN2:
+hostname SW-LAN2
+!
+enable secret Ranniel2025-0889
+service password-encryption
+no ip domain lookup
+!
+interface vlan 1
+ ip address 10.8.89.66 255.255.255.192
+ no shutdown
+!
+ip default-gateway 10.8.89.65
+!
+interface range GigabitEthernet0/0 - 3
+ switchport mode access
+ switchport access vlan 1
+ 
